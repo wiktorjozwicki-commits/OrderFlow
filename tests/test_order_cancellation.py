@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 import pytest
 import orders
 import storage
+import main
 
 
 @pytest.mark.parametrize("status, seconds, expected", [
@@ -70,3 +71,63 @@ def test_cancel_rejected(sample_orders, order_id):
         orders.cancel_order(order_id, True)
 
     assert orders.load_orders() == sample_orders
+
+@pytest.mark.parametrize("status, payment_method, expected", [
+    ("NEW", "CARD", ""),
+    ("NEW", "TRANSFER", ""),
+    ("NEW", "CASH_ON_DELIVERY", ""),
+    ("PAID", "CARD", "Wymagany ręczny zwrot środków."),
+    ("PAID", "TRANSFER", "Wymagany ręczny zwrot środków."),
+    ("PAID", "CASH_ON_DELIVERY", ""),
+    ("PROCESSING", "CARD",
+     "Sprawdź, czy klient zapłacił. Jeśli tak, wykonaj ręczny zwrot środków."),
+    ("PROCESSING", "TRANSFER",
+     "Sprawdź, czy klient zapłacił. Jeśli tak, wykonaj ręczny zwrot środków."),
+    ("PROCESSING", "CASH_ON_DELIVERY", ""),
+])
+def test_refund_message(status, payment_method, expected):
+    order = {
+        "status": status,
+        "payment_method": payment_method
+    }
+
+    assert orders.get_refund_message(order) == expected
+
+
+@pytest.mark.parametrize("status, method, expected", [
+    ("PAID", "CARD", "Wymagany ręczny zwrot środków."),
+    ("PAID", "TRANSFER", "Wymagany ręczny zwrot środków."),
+    ("PROCESSING", "CARD", "Sprawdź, czy klient zapłacił."),
+    ("PROCESSING", "TRANSFER", "Sprawdź, czy klient zapłacił."),
+    ("NEW", "CASH_ON_DELIVERY", None),
+])
+def test_display_refund_message(
+    tmp_path, monkeypatch, capsys, status, method, expected
+):
+    monkeypatch.setattr(storage, "DATA_DIRECTORY", tmp_path)
+
+    order = {
+        "id": "ORD-0001",
+        "status": status,
+        "payment_method": method,
+        "created_at": datetime.now().isoformat()
+    }
+
+    orders.save_orders([order])
+
+    answers = iter(["ORD-0001", "TAK"])
+
+    monkeypatch.setattr("builtins.input", lambda text: next(answers))
+
+    main.handle_order_cancellation()
+
+    output = capsys.readouterr().out
+
+    assert "Anulowano zamówienie" in output
+
+    if expected is not None:
+        assert expected in output
+    else:
+        assert "zwrot" not in output.lower()
+
+

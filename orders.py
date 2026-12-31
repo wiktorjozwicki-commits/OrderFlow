@@ -265,3 +265,19 @@ def cancel_order(order_id, confirmed):
 
     return True
 
+
+def get_refund_message(order):
+    """Określa komunikat dotyczący zwrotu pieniędzy."""
+
+    payment_method = order["payment_method"]
+    status = order["status"]
+
+    if payment_method in ["CARD", "TRANSFER"]:
+
+        if status == "PAID":
+            return "Wymagany ręczny zwrot środków."
+
+        if status == "PROCESSING":
+            return "Sprawdź, czy klient zapłacił. Jeśli tak, wykonaj ręczny zwrot środków."
+
+    return ""
