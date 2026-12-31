@@ -7,12 +7,15 @@ from orders import (
     PAYMENT_METHODS,
     add_order,
     build_order_item,
+    can_cancel_order,
+    cancel_order,
     change_order_status,
     create_order,
     display_order_details,
     display_order_list,
     display_order_report,
     find_order_by_id,
+    get_refund_message,
     load_orders,
     save_orders,
 )
@@ -36,6 +39,7 @@ def show_menu():
     print("3. Utwórz zamówienie")
     print("4. Zmień status zamówienia")
     print("5. Raport zamówień")
+    print("6. Anuluj zamówienie")
     print("0. Zakończ")
     print("-" * 44)
 
@@ -220,6 +224,42 @@ def handle_order_report():
     display_order_report(load_orders())
     print()
 
+def handle_order_cancellation():
+    order_id = input("Podaj ID zamówienia: ").strip().upper()
+
+    if not is_valid_identifier(order_id, "ORD"):
+        print("Nie znaleziono zamówienia. Sprawdź format ID, np. ORD-0001.")
+        return
+
+    order = find_order_by_id(load_orders(), order_id)
+
+    if order is None:
+        print("Nie znaleziono zamówienia.")
+        return
+
+    if not can_cancel_order(order):
+        print("Nie można anulować tego zamówienia.")
+        return
+
+    answer = input(f"Czy anulować {order_id}? Wpisz TAK, aby potwierdzić: ")
+    confirmed = answer.strip().upper() == "TAK"
+
+    try:
+        cancelled = cancel_order(order_id, confirmed)
+    except ValueError as error:
+        print(error)
+        return
+
+    if cancelled:
+        print(f"Anulowano zamówienie {order_id}.")
+
+        refund_message = get_refund_message(order)
+
+        if refund_message:
+            print(refund_message)
+
+    else:
+        print("Przerwano operację. Dane pozostały bez zmian.")
 
 def main():
     actions = {
@@ -228,6 +268,7 @@ def main():
         "3": handle_order_creation,
         "4": handle_status_change,
         "5": handle_order_report,
+        "6": handle_order_cancellation,
     }
 
     while True:
