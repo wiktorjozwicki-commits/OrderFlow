@@ -1,5 +1,6 @@
 """Podstawowe operacje na zamówieniach."""
 
+from datetime import datetime, timedelta
 from customers import get_customer_name
 from products import format_price
 from storage import load_json, save_json
@@ -213,3 +214,32 @@ def format_order_report(report):
 def display_order_report(orders):
     """Wyświetla podstawowy raport zamówień."""
     print(format_order_report(build_order_report(orders)))
+
+
+def can_cancel_order(order):
+    """Sprawdza, czy zamówienie można anulować."""
+
+    status = order["status"]
+
+    if status == "NEW":
+        return True
+
+    if status not in ["PAID", "PROCESSING"]:
+        return False
+
+    try:
+        created_at = datetime.fromisoformat(order["created_at"])
+        elapsed_time = get_current_datetime() - created_at
+    except (KeyError, ValueError, TypeError):
+        return False
+
+    if elapsed_time < timedelta(0):
+        return False
+
+    if status == "PAID":
+        return elapsed_time <= timedelta(minutes=30)
+
+    if status == "PROCESSING":
+        return elapsed_time <= timedelta(minutes=15)
+
+    return False
