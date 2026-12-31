@@ -243,3 +243,25 @@ def can_cancel_order(order):
         return elapsed_time <= timedelta(minutes=15)
 
     return False
+
+
+def cancel_order(order_id, confirmed):
+    """Anuluje zamówienie po potwierdzeniu przez pracownika."""
+
+    if not confirmed:
+        return False
+
+    orders = load_orders()
+    order = find_order_by_id(orders, order_id)
+
+    if order is None:
+        raise ValueError("Nie znaleziono zamówienia.")
+
+    if not can_cancel_order(order):
+        raise ValueError("Nie można anulować tego zamówienia.")
+
+    order["status"] = "CANCELLED"
+    save_orders(orders)
+
+    return True
+
